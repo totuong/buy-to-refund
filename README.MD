@@ -1,0 +1,91 @@
+
+-- 1. KÍCH HOẠT EXTENSION ĐỂ DÙNG UUID (Nếu bạn muốn dùng chuỗi ID ngẫu nhiên, bảo mật hơn BIGINT)
+--CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- 2. BẢNG: USERS (Thông tin cốt lõi & Cây đa cấp)
+--CREATE TABLE users (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    username VARCHAR(100) NOT NULL UNIQUE,
+--    email VARCHAR(255) NOT NULL UNIQUE,
+--    full_name VARCHAR(255),
+--    referral_code VARCHAR(20) NOT NULL UNIQUE,
+--    referrer_id UUID REFERENCES users(id) ON DELETE SET NULL, -- Tự liên kết để làm cây đa cấp
+--    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',            -- PENDING, ACTIVE, BANNED
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+--    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+
+-- 3. BẢNG: USER_AUTHENTICATIONS (Quản lý đa phương thức đăng nhập: LOCAL, GOOGLE, FACEBOOK)
+--CREATE TABLE user_authentications (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+--    provider_type VARCHAR(50) NOT NULL,                       -- LOCAL, GOOGLE, FACEBOOK
+--    provider_id VARCHAR(255),                                  -- ID từ Google/FB (LOCAL thì để NULL)
+--    credential VARCHAR(255),                                   -- Lưu mật khẩu brypt hash (MXH thì để NULL)
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+
+-- Tạo Index unique chặn việc 1 tài khoản MXH liên kết vào 2 user khác nhau
+--CREATE UNIQUE INDEX idx_provider_provider_id ON user_authentications(provider_type, provider_id);
+
+-- 4. BẢNG: WALLETS (Ví tiền hiển thị dữ liệu Dashboard)
+--CREATE TABLE wallets (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+--    total_earned DECIMAL(15,2) NOT NULL DEFAULT 0.00,          -- Tổng tiền đã kiếm được
+--    balance DECIMAL(15,2) NOT NULL DEFAULT 0.00,               -- Khả dụng
+--    pending_balance DECIMAL(15,2) NOT NULL DEFAULT 0.00,       -- Chờ xác nhận
+--    total_withdrawn DECIMAL(15,2) NOT NULL DEFAULT 0.00,       -- Tổng tiền đã rút
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+--    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+
+-- 5. BẢNG: USER_BANK_ACCOUNTS (Quản lý tài khoản ngân hàng - Tối đa 2 thẻ/user)
+--CREATE TABLE user_bank_accounts (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+--    bank_name VARCHAR(100) NOT NULL,                           -- Tên ngân hàng (Vietcombank, MB...)
+--    bank_code VARCHAR(20),                                     -- Mã ngân hàng (VCB, MB...)
+--    account_number VARCHAR(50) NOT NULL,                       -- Số tài khoản
+--    account_name VARCHAR(150) NOT NULL,                        -- Tên chủ tài khoản (Viết hoa)
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+--    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+--
+-- 6. BẢNG: WITHDRAWAL_REQUESTS (Lịch sử rút tiền gửi Admin duyệt)
+--CREATE TABLE withdrawal_requests (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+--    amount DECIMAL(15,2) NOT NULL,
+--    bank_name VARCHAR(100) NOT NULL,                           -- Lưu snapshot thông tin bank lúc rút
+--    bank_account_number VARCHAR(50) NOT NULL,
+--    bank_account_name VARCHAR(150) NOT NULL,
+--    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',            -- PENDING, PROCESSING, SUCCESS, REJECTED
+--    admin_note VARCHAR(255),                                   -- Lý do từ chối nếu có
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+--    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+
+-- 7. BẢNG: WALLET_TRANSACTIONS (Sổ cái lịch sử giao dịch chi tiết dòng tiền)
+--CREATE TABLE wallet_transactions (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    wallet_id UUID NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+--    amount DECIMAL(15,2) NOT NULL,                             -- Tiền cộng ghi dương, tiền trừ ghi âm
+--    balance_type VARCHAR(50) NOT NULL,                         -- AVAILABLE (vào Khả dụng) hoặc PENDING (vào Chờ xác nhận)
+--    transaction_type VARCHAR(50) NOT NULL,                     -- SELF_BUY, REF_LEVEL_1, REF_LEVEL_2, WITHDRAW, REFUND
+--    reference_id VARCHAR(100) NOT NULL,                        -- Mã đơn hàng Shopee/TikTok hoặc ID của lệnh rút tiền
+--    description VARCHAR(255),                                  -- Câu thông báo hiển thị cho User đọc
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
+--
+--
+-- 8. BẢNG: VERIFICATION_TOKENS (Xác thực email đăng ký / Quên mật khẩu)
+--CREATE TABLE verification_tokens (
+--    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+--    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+--    token VARCHAR(255) NOT NULL UNIQUE,
+--    token_type VARCHAR(50) NOT NULL,                           -- EMAIL_VERIFICATION, PASSWORD_RESET
+--    expired_at TIMESTAMP WITH TIME ZONE NOT NULL,
+--    used_at TIMESTAMP WITH TIME ZONE,
+--    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+--);
